@@ -5,7 +5,7 @@ import matplotlib.ticker as mtick
 from .metrics import daily_returns, drawdown, rolling_sharpe
 
 COLORS = {"Strategy": "tab:green", "Equal weight buy & hold": "tab:gray",
-          "Equal weight (monthly rebalanced)": "tab:blue", "Strategy (fixed 1/N sizing)": "tab:orange"}
+          "Equal weight (monthly rebalanced)": "tab:blue", "Original rules": "tab:orange"}
 
 
 def _color(name):
@@ -22,9 +22,10 @@ def overview(results, strategy="Strategy", path=None):
     ax[0].set_yscale("log")
     ax[0].set_title("Equity curve (log scale), $1M start")
     ax[0].set_ylabel("Portfolio value ($)")
-    millions = mtick.FuncFormatter(lambda v, _: f"${v / 1e6:.0f}M")
+    # log axis puts 2M, 3M... on minor ticks. skip the ones under $1M, they overlap
+    millions = mtick.FuncFormatter(lambda v, _: f"${round(v / 1e6, 1):g}M" if v >= 0.95e6 else "")
     ax[0].yaxis.set_major_formatter(millions)
-    ax[0].yaxis.set_minor_formatter(millions)  # log axis puts 2M, 3M... on minor ticks
+    ax[0].yaxis.set_minor_formatter(millions)
     ax[0].legend()
 
     for name, res in results.items():

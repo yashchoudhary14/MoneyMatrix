@@ -9,7 +9,7 @@ import pandas as pd
 
 from moneymatrix import (BACKTEST_END, BACKTEST_START, all_targets, buy_and_hold,
                          equal_weight_rebalanced, load_prices, run_backtest, summary_table)
-from moneymatrix.metrics import format_table
+from moneymatrix.metrics import format_table, yearly_returns
 from moneymatrix.plots import overview
 
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -22,12 +22,12 @@ TEST = ("2023-01-01", "2024-12-31")
 def main():
     RESULTS.mkdir(exist_ok=True)
     prices = load_prices()
-    targets = all_targets(prices)  # MACD 12/26/9 + EMA 200, chosen before looking at results
+    targets = all_targets(prices)  # v2 rules, MACD 12/26/9 + EMA 200
+    original = all_targets(prices, rules="original")  # rules from the problem statement
 
     full = {
         "Strategy": run_backtest(prices, targets, BACKTEST_START, BACKTEST_END),
-        "Strategy (fixed 1/N sizing)": run_backtest(prices, targets, BACKTEST_START,
-                                                    BACKTEST_END, sizing="fixed"),
+        "Original rules": run_backtest(prices, original, BACKTEST_START, BACKTEST_END),
         "Equal weight buy & hold": buy_and_hold(prices, BACKTEST_START, BACKTEST_END),
         "Equal weight (monthly rebalanced)": equal_weight_rebalanced(prices, BACKTEST_START,
                                                                      BACKTEST_END),
@@ -40,8 +40,8 @@ def main():
     split = {
         "Strategy train": run_backtest(prices, targets, *TRAIN),
         "Strategy test": run_backtest(prices, targets, *TEST),
-        "1/N train": run_backtest(prices, targets, *TRAIN, sizing="fixed"),
-        "1/N test": run_backtest(prices, targets, *TEST, sizing="fixed"),
+        "Original train": run_backtest(prices, original, *TRAIN),
+        "Original test": run_backtest(prices, original, *TEST),
         "Buy & hold train": buy_and_hold(prices, *TRAIN),
         "Buy & hold test": buy_and_hold(prices, *TEST),
     }
@@ -51,7 +51,12 @@ def main():
     print(format_table(split_table).to_string())
 
     # the plot only shows the strategy and the benchmark the problem statement asks for
-    shown = {k: full[k] for k in ["Strategy", "Equal weight buy & hold"]}
+    yearly = pd.DataFrame({name: yearly_returns(res) for name, res in full.items()})
+    yearly.to_csv(RESULTS / "yearly_returns.csv")
+    print("\nReturn by calendar year")
+    print((yearly * 100).round(1).to_string())
+
+    shown = {k: full[k] for k in ["Strategy", "Original rules", "Equal weight buy & hold"]}
     overview(shown, path=RESULTS / "overview.png")
 
     full["Strategy"].turnover.to_csv(RESULTS / "monthly_turnover.csv")

@@ -54,6 +54,15 @@ def monthly_returns(equity, capital):
     return month_end / prev - 1
 
 
+def yearly_returns(result):
+    """Return in each calendar year (the first year is measured from the starting capital)."""
+    year_end = result.equity.resample("YE").last()
+    start = pd.concat([pd.Series([result.capital]), year_end.iloc[:-1]]).to_numpy()
+    out = year_end / start - 1
+    out.index = pd.Index(out.index.year, name="Year")
+    return out
+
+
 def summary(result, rf=RISK_FREE):
     """All the numbers the problem statement asks for, plus a few extras."""
     eq, cap = result.equity, result.capital

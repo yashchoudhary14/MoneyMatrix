@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from moneymatrix.metrics import cagr, daily_returns, drawdown, sharpe
+from moneymatrix.backtest import BacktestResult
+from moneymatrix.metrics import cagr, daily_returns, drawdown, sharpe, yearly_returns
 
 
 def test_drawdown_example_from_problem_statement():
@@ -38,3 +39,13 @@ def test_sharpe_sign_and_scale():
     # true value is 0.001/0.01*sqrt(252) ~ 1.59
     assert s == pytest.approx(0.1 * np.sqrt(252), abs=0.3)
     assert sharpe(-r, rf=0.0) < 0
+
+
+def test_yearly_returns():
+    idx = pd.to_datetime(["2020-06-30", "2020-12-31", "2021-06-30", "2021-12-31"])
+    equity = pd.Series([105.0, 110.0, 120.0, 99.0], index=idx)
+    res = BacktestResult(equity, equity * 0, pd.DataFrame(), pd.Series(dtype=float),
+                         pd.Series(dtype=float), capital=100.0)
+    yr = yearly_returns(res)
+    assert list(yr.index) == [2020, 2021]
+    assert np.allclose(yr.to_numpy(), [0.10, -0.10])
