@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from moneymatrix.data import load_prices
-from moneymatrix.indicators import ema
+from moneymatrix.indicators import ema, macd
 from moneymatrix.signals import all_targets, stock_signals, stock_target
 
 
@@ -34,16 +34,49 @@ def test_no_signals_during_warmup():
     assert (s.iloc[:199] == 0).all()
 
 
-def test_never_hold_below_ema():
-    rng = np.random.default_rng(3)
-    close = pd.Series(100 * np.exp(rng.normal(0, 0.02, 800).cumsum()),
-                      index=pd.bdate_range("2015-01-01", periods=800))
-    hold = stock_target(close)
+def random_walk(seed=3, n=800):
+    rng = np.random.default_rng(seed)
+    return pd.Series(100 * np.exp(rng.normal(0, 0.02, n).cumsum()),
+                     index=pd.bdate_range("2015-01-01", periods=n))
+
+
+@pytest.mark.parametrize("rules", ["v2", "original"])
+def test_never_hold_below_ema(rules):
+    close = random_walk()
+    hold = stock_target(close, rules=rules)
     below = close < ema(close, 200)
     assert not (hold.astype(bool) & below).any()
 
 
-def test_targets_dont_use_future_data():
+def test_v2_buys_include_original_buys():
+    """v2 only drops the "MACD below zero" condition, so every original buy is
+    also a v2 buy, and v2 can buy when MACD is above zero."""
+    buys_above_zero = 0
+    for seed in range(5):
+        close = random_walk(seed)
+        old = stock_signals(close, rules="original") == 1
+        new = stock_signals(close, rules="v2") == 1
+        assert not (old & ~new).any()
+        buys_above_zero += (new & (macd(close)["macd"] >= 0)).sum()
+    assert buys_above_zero > 0
+
+
+def test_v2_sells_on_first_close_below_ema():
+    close = random_walk(1)
+    s = stock_signals(close, rules="v2")
+    below = close < ema(close, 200)
+    first_below = below & ~below.shift(1, fill_value=False)
+    assert (s[first_below] == -1).all()
+    assert (s[s == -1].index == first_below[first_below].index).all()
+
+
+def test_unknown_rules():
+    with pytest.raises(ValueError):
+        stock_signals(random_walk(), rules="v3")
+
+
+@pytest.mark.parametrize("rules", ["v2", "original"])
+def test_targets_dont_use_future_data(rules):
     """The main look-ahead check: if the signal on day t used anything after t,
     cutting the data off at t would change it. So compute the targets on the full
     data and on data cut at a few dates, and they must agree."""
@@ -51,7 +84,7 @@ def test_targets_dont_use_future_data():
         prices = load_prices()
     except FileNotFoundError:
         pytest.skip("no data file")
-    full = all_targets(prices)
+    full = all_targets(prices, rules=rules)
     for cut in ["2019-06-28", "2021-03-15", "2023-11-01"]:
-        part = all_targets(prices.loc[:cut])
+        part = all_targets(prices.loc[:cut], rules=rules)
         pd.testing.assert_frame_equal(part, full.loc[:cut])
