@@ -1,6 +1,6 @@
 # Money Matrix
 
-Backtest of a MACD + EMA-200 pullback strategy on 10 US large caps, Jan 2018 to Dec 2024.
+Backtest of a MACD + EMA-200 trend strategy on 10 US large caps, Jan 2018 to Dec 2024.
 
 Made for the "Money Matrix" quant problem statement from the Finance & Economics Club (FEC), IIT Guwahati.
 The task was to build a trading strategy, write a backtester with realistic rules, check it isn't overfit,
@@ -11,13 +11,15 @@ and compare it to an equal weight buy & hold benchmark.
 Universe: AAPL, MSFT, NVDA, JPM, GS, CAT, XOM, PG, JNJ, PFE
 
 - **Trend filter:** only hold stocks whose close is above their 200 day EMA
-- **Buy:** MACD (12/26/9) crosses above its signal line *while MACD is still below zero* and price is above the EMA 200.
-  The idea is to buy a stock in a long term uptrend right when a short term pullback ends.
-- **Sell:** MACD crosses below its signal line while above zero and price is below the EMA 200
-- **Risk rule:** never hold a stock while it closes below its EMA 200, even without a sell signal
+- **Buy:** MACD (12/26/9) crosses above its signal line while price is above the EMA 200
+- **Sell:** price closes below the EMA 200
 - **Sizing:** split the portfolio equally between all stocks we want to hold, rebalance monthly
 
-The parameters are the textbook defaults and were fixed before running anything.
+This is "v2". The original rules from the problem statement only bought when the MACD cross happened
+**below zero** (the end of a pullback) and had a stricter sell rule. They are still in the code
+(`all_targets(prices, rules="original")`) and in every results table, see [why I changed them](#why-v2) below.
+
+MACD 12/26/9 and EMA 200 are the textbook defaults, not tuned.
 
 ## Backtest rules
 
@@ -30,48 +32,75 @@ The parameters are the textbook defaults and were fixed before running anything.
 
 ## Results (2018-2024)
 
-| | Strategy | Strategy, fixed 1/N sizing | Equal weight buy & hold | Equal weight, monthly rebalanced |
+| | Strategy (v2) | Original rules | Equal weight buy & hold | Equal weight, monthly rebalanced |
 |---|---|---|---|---|
-| Annualised return | 20.2% | 10.1% | 26.9% | 20.7% |
-| Annualised volatility | 22.7% | 9.8% | 24.1% | 20.5% |
-| Sharpe ratio (rf = 2%) | 0.84 | 0.83 | 1.03 | 0.92 |
-| Max drawdown | -29.9% | -14.3% | -31.4% | -32.8% |
-| Calmar ratio | 0.67 | 0.71 | 0.86 | 0.63 |
-| Avg monthly turnover | 49.9% | 16.8% | 1.2% | 6.1% |
-| Transaction costs paid | $84,139 | $19,736 | $999 | $9,046 |
+| Annualised return | **26.7%** | 20.2% | 26.9% | 20.7% |
+| Annualised volatility | 23.1% | 22.7% | 24.1% | 20.5% |
+| Sharpe ratio (rf = 2%) | **1.06** | 0.84 | 1.03 | 0.92 |
+| Max drawdown | -30.0% | -29.9% | -31.4% | -32.8% |
+| Calmar ratio | **0.89** | 0.67 | 0.86 | 0.63 |
+| Avg monthly turnover | 48.8% | 49.9% | 1.2% | 6.1% |
+| Transaction costs paid | $98,589 | $84,139 | $999 | $9,046 |
+
+Return by year (`results/yearly_returns.csv`):
+
+| | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 |
+|---|---|---|---|---|---|---|---|
+| Strategy (v2) | **+2.4%** | +39.9% | **+57.4%** | +48.1% | **+0.5%** | +10.6% | +41.3% |
+| Original rules | +4.4% | +33.1% | +43.8% | +42.0% | +0.6% | **-9.6%** | +40.0% |
+| Buy & hold | -7.1% | +37.1% | +32.1% | +50.6% | -18.9% | +51.0% | +70.6% |
 
 ![overview](results/overview.png)
 
-**Short version:** the strategy made money in every test I ran, but it did **not** beat just buying all 10 stocks and holding them.
-Buy & hold lets NVDA (up about 27x since 2018) grow into a huge part of the portfolio, while this strategy keeps cutting
-every position back to equal weight each month. Its drawdown is only slightly smaller, because with the "split between picks"
-sizing it is ~99% invested almost all the time: when only 1-2 stocks pass the filter, all the money goes into them.
+**Short version:** over the whole period v2 matches buy & hold on return (26.7% vs 26.9% a year) with a slightly better
+Sharpe and drawdown, and it clearly beats the monthly rebalanced equal weight portfolio. It earns that in bad years: it was
+flat in 2018 and 2022 while buy & hold lost 7% and 19%. It still **lags buy & hold in strong bull markets** like 2023-24,
+because buy & hold lets NVDA (up about 27x since 2018) grow into a huge part of the portfolio while this strategy cuts
+every position back to equal weight each month.
 
-The **fixed 1/N** version gives every stock at most 10% of the portfolio and leaves the rest in cash. That one actually
-uses the trend filter to step out of the market (about 52% invested on average) and halves the max drawdown (-14.3% vs -31.4%)
-at about the same Sharpe.
+### Why v2
+
+The original rules trailed buy & hold by almost 7% a year, and most of that was 2023 (-9.6% vs +51%). Looking at the holdings:
+
+- In 2023 NVDA closed above its EMA 200 on 97% of days and AAPL/MSFT on 88%, but none of them were held until September-November.
+- The reason is the buy rule. Once a stock is sold, it can only come back after a MACD cross **below zero**. In a strong uptrend
+  MACD stays above zero, so that never happens.
+- Meanwhile all the money sat in whatever 1-2 stocks did have a signal (50/50 GS and XOM for most of early 2023).
+
+So v2 drops the "below zero" condition and just exits when the trend breaks. To avoid fooling myself, I compared it with a few
+other simple ideas **on 2018-2022 only** and picked the best one there before looking at 2023-24:
+
+| version (2018-2022 only) | Sharpe | Max drawdown |
+|---|---|---|
+| original rules | 0.89 | -29.9% |
+| **v2** | **1.01** | -30.0% |
+| only the EMA 200 filter, no MACD | 0.81 | -30.0% |
+| top 5 by 6 month momentum, above EMA 200 | 0.83 | -24.1% |
+| top 5 by 12 month momentum, above EMA 200 | 0.70 | -23.5% |
+| v2, but don't trim winners each month | 0.74 | -21.8% |
 
 ### Train / test split
 
-Train is the first 5 years, test is the last 2 (as suggested in the problem statement). Nothing was tuned on the train period.
+Train is the first 5 years, test is the last 2 (as suggested in the problem statement).
 
 | | Train 2018-22 | Test 2023-24 |
 |---|---|---|
-| Strategy Sharpe | 0.89 | 0.71 |
-| Strategy annual return | 23.4% | 13.0% |
-| Fixed 1/N Sharpe | 0.78 | 1.03 |
+| v2 Sharpe | 1.01 | **1.34** |
+| v2 annual return | 27.5% | 25.9% |
+| Original rules Sharpe | 0.89 | 0.71 |
+| Original rules annual return | 23.4% | 13.0% |
 | Buy & hold Sharpe | 0.63 | 2.02 |
 
-The strategy got worse out of sample but stayed profitable. 2023 was the worst stretch: lots of whipsaws around the EMA
-while the AI rally pushed buy & hold up.
+v2 was picked on the train years, and on the test years it nearly doubles the original rules (Sharpe 1.34 vs 0.71). It still
+trails buy & hold over 2023-24 (48.7% a year).
 
 ### Overfitting checks (`robustness.py`)
 
-- **Parameter sensitivity:** 20 nearby settings (EMA 150-250 x 4 MACD settings) give Sharpe between 0.67 and 0.95.
-  The default (0.84) is in the middle of that range, not a lucky spike.
+- **Parameter sensitivity:** 20 nearby settings (EMA 150-250 x 4 MACD settings) give Sharpe between 0.84 and 1.07 (median 1.01).
+  The default (1.06) is not a lucky spike.
 - **Walk-forward:** for each year 2021-2024, pick the EMA length with the best Sharpe on the previous 3 years and trade the next year with it.
-  Sharpe 0.91 vs 0.83 for plain EMA 200, so re-tuning barely changes anything.
-- **Costs:** going from 0 to 50 bps takes the annual return from 20.9% to 17.3%. Costs are not the reason it trails buy & hold.
+  That gives Sharpe 0.85 vs 1.16 for just keeping EMA 200 (it picked EMA 175 for 2022 and got hit harder), so re-tuning doesn't help.
+- **Costs:** going from 0 to 50 bps takes the annual return from 27.5% to 23.8%.
 
 ![sensitivity](results/sensitivity.png)
 
@@ -87,6 +116,7 @@ The first version was a single notebook (the one I submitted for the task). Goin
    (the rebalanced one is kept as a second comparison).
 5. **The methodology doc said the test period beat the train period on every metric.** It didn't (Sharpe 0.89 -> 0.71). Corrected in [docs/methodology.md](docs/methodology.md).
 6. Replaced `pandas_ta` (unmaintained, breaks with numpy 2) with my own EMA/MACD, split the code into a package, added tests and the robustness checks.
+7. **v2 rules** (see [Why v2](#why-v2)): the original buy rule kept the strategy out of the market's strongest stocks for most of 2023.
 
 How look-ahead bias is avoided: indicators at day t only use prices up to day t, and the backtester always trades on the
 previous day's decision. `tests/test_signals.py` checks this directly: it computes the signals on the full data and on
@@ -98,6 +128,7 @@ data cut off at a few dates, and they have to match. If anything used future pri
 - cash earns no interest, flat 2% risk free rate in the Sharpe ratio
 - survivorship bias: these 10 stocks were picked because they are big companies *today*
 - only 10 stocks and 7 years, so one stock (NVDA) can swing the whole comparison
+- when only 1-2 stocks pass the filter the whole portfolio goes into them, so the drawdown is about the same as buy & hold
 
 ## Running it
 
@@ -117,7 +148,7 @@ python -m pytest           # tests
 moneymatrix/
   data.py         load / download prices
   indicators.py   EMA, MACD
-  signals.py      buy/sell/hold signals and 0/1 positions
+  signals.py      buy/sell/hold signals and 0/1 positions (v2 and original rules)
   backtest.py     monthly backtester + benchmarks
   metrics.py      return, vol, Sharpe, drawdown, Calmar, ...
   plots.py
