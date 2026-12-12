@@ -53,7 +53,8 @@ Return by year (`results/yearly_returns.csv`):
 ![overview](results/overview.png)
 
 **Short version:** over the whole period v2 matches buy & hold on return (26.7% vs 26.9% a year) with a slightly better
-Sharpe and drawdown, and it clearly beats the monthly rebalanced equal weight portfolio. It earns that in bad years: it was
+Sharpe and drawdown (with 10 stocks and 7 years that small difference is within noise), and it clearly beats the
+monthly rebalanced equal weight portfolio. It earns that in bad years: it was
 flat in 2018 and 2022 while buy & hold lost 7% and 19%. It still **lags buy & hold in strong bull markets** like 2023-24,
 because buy & hold lets NVDA (up about 27x since 2018) grow into a huge part of the portfolio while this strategy cuts
 every position back to equal weight each month.
@@ -67,8 +68,9 @@ The original rules trailed buy & hold by almost 7% a year, and most of that was 
   MACD stays above zero, so that never happens.
 - Meanwhile all the money sat in whatever 1-2 stocks did have a signal (50/50 GS and XOM for most of early 2023).
 
-So v2 drops the "below zero" condition and just exits when the trend breaks. To avoid fooling myself, I compared it with a few
-other simple ideas **on 2018-2022 only** and picked the best one there before looking at 2023-24:
+So v2 drops the "below zero" condition and just exits when the trend breaks. I found this problem by looking at 2023, so
+2023-24 is **not a fully blind test** for v2. To limit that, I compared v2 with a few other simple ideas on 2018-2022 only
+and would have kept whichever was best there (it was v2):
 
 | version (2018-2022 only) | Sharpe | Max drawdown |
 |---|---|---|
@@ -91,8 +93,8 @@ Train is the first 5 years, test is the last 2 (as suggested in the problem stat
 | Original rules annual return | 23.4% | 13.0% |
 | Buy & hold Sharpe | 0.63 | 2.02 |
 
-v2 was picked on the train years, and on the test years it nearly doubles the original rules (Sharpe 1.34 vs 0.71). It still
-trails buy & hold over 2023-24 (48.7% a year).
+v2 was the best variant on the train years, but the idea for it came from looking at 2023, so the test numbers are
+more optimistic than a truly blind test would be. It still trails buy & hold over 2023-24 (48.7% a year).
 
 ### Overfitting checks (`robustness.py`)
 

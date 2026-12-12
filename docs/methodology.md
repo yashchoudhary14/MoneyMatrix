@@ -41,8 +41,9 @@ mean-variance optimisation and adds no extra parameters.
 
 ## 3. Robustness conclusion
 
-Train = 2018-2022, test = 2023-2024. The v2 rules were chosen by comparing a few simple variants on the train
-years only (section 5), so the test years are still unseen.
+Train = 2018-2022, test = 2023-2024. The v2 rules were picked by comparing a few simple variants on the train
+years only (section 5), but the problem they fix was found by looking at 2023. So the test years are not fully
+unseen for v2, and its test numbers should be read as optimistic.
 
 | | v2 train | v2 test | original train | original test |
 |---|---|---|---|---|
@@ -50,7 +51,7 @@ years only (section 5), so the test years are still unseen.
 | Annual return | 27.5% | 25.9% | 23.4% | 13.0% |
 | Max drawdown | -30.0% | -16.7% | -29.9% | -21.6% |
 
-v2 holds up on the test years. The original rules got clearly worse out of sample. (The first version of this
+The original rules got clearly worse out of sample. v2 holds up, with the caveat above. (The first version of this
 document said the test period was better on every metric. That was wrong.)
 
 Why we think it is not overfit:
@@ -92,3 +93,4 @@ Variants compared on 2018-2022 only:
 | v2 without trimming winners each month | 0.74 | -21.8% |
 
 v2 was best on the train years and is also the smallest change to the original idea, so that is what we kept.
+With 10 stocks and 7 years, differences of 0.1-0.2 in Sharpe are within noise, so none of this proves an edge.
